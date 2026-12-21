@@ -1,10 +1,4 @@
 version: '3.8'
-networks:
-  default:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.12.48.0/22
 services:
   hyperliquid-downloader:
     build:
@@ -28,6 +22,14 @@ services:
       # Python unbuffered output for better logging
       - PYTHONUNBUFFERED=1
     entrypoint: ["/bin/bash", "/app/scripts/download_cron_entrypoint.sh"]
+    # Cron-driven historical downloader: idle between runs, then IO-bound on the
+    # HL API with a numpy/parquet write at the end. 1.0 / 2G covers a multi-coin
+    # cycle and stops a large --days-back run from ballooning unbounded.
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
     # Override command if needed for one-time runs:
     # command: python src/tools/download_hyperliquid_data.py --coins BTC ETH SOL --days-back 3
 
