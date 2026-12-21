@@ -438,14 +438,16 @@ class Passivbot:
         self.refresh_approved_ignored_coins_lists()
         # self.set_live_configs()
         self.set_wallet_exposure_limits()
-        await self.update_positions()
-        await self.update_open_orders()
+        positions_ok = await self.update_positions()
+        orders_ok = await self.update_open_orders()
         await self.update_effective_min_cost()
         # Legacy: no 1m OHLCV REST maintenance; CandlestickManager handles caching
         if self.is_forager_mode():
             await self.update_first_timestamps()
-        # Failed refreshes must not suppress retries for the next hour.
-        self.init_markets_last_update_ms = utc_ms()
+        # Failed refreshes must not suppress retries for the next hour. Raised
+        # errors skip this line; private refreshes that return False retry in ~1 min.
+        retry_soon_ms = 0 if positions_ok and orders_ok else 59 * 60 * 1000
+        self.init_markets_last_update_ms = utc_ms() - retry_soon_ms
 
     def debug_print(self, *args):
         """Emit debug output only when the instance is in debug mode."""
@@ -1795,6 +1797,7 @@ class Passivbot:
             schedule_update_positions = False
             if len(removed_orders) > 20:
                 logging.info(f"removed {len(removed_orders)} orders")
+                schedule_update_positions = True  # a mass removal can include fills
             else:
                 for order in removed_orders:
                     if not self.order_was_recently_cancelled(order):
@@ -1817,7 +1820,10 @@ class Passivbot:
                 self.open_orders[elm["symbol"]].append(elm)
             if schedule_update_positions:
                 await asyncio.sleep(1.5)
-                await self.update_positions()
+                # A failed recheck leaves pre-fill positions beside post-fill
+                # orders; report failure so this execution cycle is skipped.
+                if not await self.update_positions():
+                    return False
             return True
         except RateLimitExceeded:
             logging.warning("rate limit while fetching open orders; retrying next cycle")

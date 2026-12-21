@@ -33,7 +33,19 @@ async def check():
     bot.update_positions = AsyncMock(return_value=False)
     assert not await Passivbot.update_pos_oos_pnls_ohlcvs(bot)
     bot.update_open_orders.assert_not_called()
-    print("OK: metadata retry, single outage wakeup, failed reconciliation blocks execution")
+    # A vanished resting order (possible fill) whose position recheck fails
+    # must fail the order refresh, so the execution cycle is skipped.
+    resting = {"id": "o1", "symbol": "HYPE/USDC:USDC"}
+    for vanished in ([resting], [dict(resting, id=f"o{i}") for i in range(21)]):
+        bot.open_orders = {"HYPE/USDC:USDC": vanished}
+        bot.fetch_open_orders = AsyncMock(return_value=[])
+        bot.order_was_recently_cancelled = Mock(return_value=0)
+        bot.update_positions = AsyncMock(return_value=False)
+        with patch("asyncio.sleep", AsyncMock()):
+            assert await Passivbot.update_open_orders(bot) is False
+        bot.update_positions.assert_awaited_once()
+    print("OK: metadata retry, single outage wakeup, failed reconciliation blocks execution, "
+          "failed post-fill recheck blocks execution")
 
 
 if __name__ == "__main__":
