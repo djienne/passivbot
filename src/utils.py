@@ -219,7 +219,7 @@ async def load_markets(exchange: str, max_age_ms: int = 1000 * 60 * 60 * 24, ver
         try:
             await cc.close()
         except Exception:
-            pass
+            logging.exception("Failed to close %s market metadata client", ex)
 
     # Dump to cache
     try:

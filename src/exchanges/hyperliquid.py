@@ -102,17 +102,23 @@ class HyperliquidBot(Passivbot):
         self.n_significant_figures = 5
 
     async def watch_orders(self):
-        res = None
+        disconnected = False
         while True:
             try:
                 if self.stop_websocket:
                     break
                 res = await self.ccp.watch_orders()
+                disconnected = False
                 for i in range(len(res)):
                     res[i]["position_side"] = self.determine_pos_side(res[i])
                     res[i]["qty"] = res[i]["amount"]
                 self.handle_order_update(res)
             except Exception as e:
+                # Wake the existing REST reconciliation loop once per outage.
+                # It requires fresh positions and orders before any execution.
+                if not disconnected:
+                    self.execution_scheduled = True
+                    disconnected = True
                 logging.error(f"exception watch_orders {e}")
                 traceback.print_exc()
                 await asyncio.sleep(1)

@@ -421,7 +421,6 @@ class Passivbot:
     async def init_markets(self, verbose=True):
         """Load exchange market metadata and refresh approval lists."""
         # called at bot startup and once an hour thereafter
-        self.init_markets_last_update_ms = utc_ms()
         await self.update_exchange_config()  # set hedge mode
         self.markets_dict = await load_markets(self.exchange, 0, verbose=False)
         await self.determine_utc_offset(verbose)
@@ -445,6 +444,8 @@ class Passivbot:
         # Legacy: no 1m OHLCV REST maintenance; CandlestickManager handles caching
         if self.is_forager_mode():
             await self.update_first_timestamps()
+        # Failed refreshes must not suppress retries for the next hour.
+        self.init_markets_last_update_ms = utc_ms()
 
     def debug_print(self, *args):
         """Emit debug output only when the instance is in debug mode."""
@@ -2692,7 +2693,7 @@ class Passivbot:
             except Exception as e:
                 logging.error(f"error with {get_function_name()} {e}")
                 traceback.print_exc()
-                await asyncio.sleep(5)
+                await asyncio.sleep(60)
 
     async def start_data_maintainers(self):
         """Spawn background tasks responsible for market metadata and order watching."""
