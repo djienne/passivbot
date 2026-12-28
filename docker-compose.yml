@@ -34,7 +34,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.2'
+          cpus: '0.5'
           memory: 1500M
     volumes:
       - ./:/app/
