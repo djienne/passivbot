@@ -879,7 +879,7 @@ class Passivbot:
                 await asyncio.sleep(float(self.live_value("execution_delay_seconds")))
                 sleep_duration = 30
                 for i in range(sleep_duration * 10):
-                    if self.execution_scheduled:
+                    if self.execution_scheduled or self.stop_signal_received:
                         break
                     await asyncio.sleep(0.1)
             except Exception as e:
@@ -3096,6 +3096,7 @@ async def shutdown_bot(bot):
 
 async def main():
     """Entry point: parse CLI args, load config, and launch the bot lifecycle."""
+    global bot  # signal_handler stops this one; a local here made every stop cut the loop short
     parser = argparse.ArgumentParser(prog="passivbot", description="run passivbot")
     parser.add_argument(
         "config_path",
@@ -3232,6 +3233,8 @@ async def main():
         logging.info(f"restarting bot...")
         print()
         for z in range(cooldown_secs, -1, -1):
+            if bot.stop_signal_received:
+                return
             print(f"\rcountdown {z}...  ")
             await asyncio.sleep(1)
         print()

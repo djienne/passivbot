@@ -6,6 +6,8 @@ services:
     image: passivbot:latest
     container_name: passivbot-hype-live
     restart: unless-stopped
+    # The bot only handles SIGINT; Docker's default SIGTERM is ignored until the kill.
+    stop_signal: SIGINT
     stop_grace_period: 30s
     # Outbound-only bot: reuse the default bridge instead of allocating a new
     # /24 (this host's Docker address pool is already fully subnetted).
@@ -32,7 +34,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.1'
+          cpus: '0.2'
           memory: 1500M
     volumes:
       - ./:/app/
